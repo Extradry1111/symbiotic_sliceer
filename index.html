@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Symbiotic Slicer</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <style>
+   :root{
+  /* SymbioticFi palette */
+  --accent:#c0fd5c;    /* ярко-зеленый */
+  --accent-2:#c8dc30;  /* другой оттенок зеленого */
+  --accent-3:#7fbd1a;  /* темный зеленый для контраста */
+  --ink:#e6ffe0;
+  --muted:#b7d98c;
+
+  --bg1:#000000;
+  --bg2:#0b1a0b;
+
+  --danger:#ff5c6c; /* можно оставить красный для ошибок */
+}
+
+    html,body{height:100%}
+    body{
+      margin:0; overflow:hidden; cursor:none;
+      background:
+        radial-gradient(1200px 900px at 15% 10%, rgba(47,121,255,.15), transparent 60%),
+        radial-gradient(900px 700px at 85% -10%, rgba(255,89,200,.12), transparent 60%),
+        radial-gradient(1000px 800px at 50% 50%, var(--bg1), var(--bg2));
+      color:var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial;
+    }
+
+    /* Top brand */
+    .brand{
+  position:fixed; top:10px; left:0; right:0; text-align:center; z-index:12; user-select:none;
+  font-weight:900; letter-spacing:.6px; font-size:20px; opacity:.95;
+  text-shadow:0 0 24px rgba(192,253,92,.45);
+}
+
+    /* HUD */
+    .hud{
+      position:fixed; inset:0 auto auto 0;
+      padding:16px 18px; display:flex; gap:18px; align-items:center; z-index:11; user-select:none;
+    }
+    .pill{
+  background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+  border:1px solid rgba(192,253,92,.12);
+}
+    .score{ color:var(--ink); }
+    .time{ color:var(--muted); }
+    .lives{ display:flex; gap:8px; margin-left:2px; }
+    .heart{ width:20px; height:20px; filter: drop-shadow(0 0 6px rgba(0,0,0,.35)); }
+
+    .bar{
+      position:fixed; top:0; left:0; right:0; height:6px;
+      background:linear-gradient(90deg, rgba(47,121,255,.25), rgba(255,59,47,.15), rgba(255,89,200,0));
+      box-shadow:0 1px 0 rgba(255,255,255,.04) inset; z-index:5;
+    }
+
+    /* Overlays */
+    .overlay{ position:fixed; inset:0; display:none; place-items:center; background:rgba(10,20,12,.55); backdrop-filter: blur(10px); z-index:20; }
+    .overlay.show{ display:grid; animation: fadeBg .25s ease; }
+    .card{
+      width:min(92vw,620px);
+      background:
+        radial-gradient(420px 240px at 90% 0%, rgba(47,121,255,.14), transparent 60%),
+        radial-gradient(420px 240px at 0% 100%, rgba(255,89,200,.10), transparent 60%),
+        linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid rgba(255,255,255,.10); border-radius:22px; padding:28px;
+      box-shadow: 0 30px 60px rgba(0,0,0,.38), 0 0 0 1px rgba(0,0,0,.28) inset;
+      text-align:center;
+      animation: fadeInUp .45s cubic-bezier(.2,.9,.2,1);
+    }
+    .title{ font-weight:900; font-size:34px; margin:0 0 8px; letter-spacing:.3px; }
+    .subtitle{ margin:0 0 22px; color:#e2f7ea; opacity:.95; }
+    .btnrow{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+    .btn{
+      appearance:none; border:none; cursor:pointer; border-radius:16px; padding:14px 18px;
+      font-weight:900; letter-spacing:.4px; color:#07140c;
+      background:linear-gradient(180deg, #79a8ff, #2F79FF);
+      box-shadow:0 10px 24px rgba(47,121,255,.28), 0 2px 0 rgba(0,0,0,.35) inset;
+      transition:transform .08s ease, filter .15s ease, box-shadow .2s ease;
+      animation:pulse 2s infinite;
+    }
+    .btn:active{ transform:translateY(1px) scale(.99); filter:saturate(1.1); }
+    .btn.alt{
+      background:linear-gradient(180deg, #ff7a71, #FF3B2F);
+      box-shadow:0 10px 24px rgba(255,59,47,.28), 0 2px 0 rgba(0,0,0,.35) inset;
+      color:#180606;
+    }
+    .btn.ghost{ background:transparent; color:var(--ink); border:1px solid rgba(255,255,255,.14); box-shadow:none; }
+
+    .badge{
+      position:fixed; right:12px; bottom:12px; font-size:12px; opacity:.75;
+      background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);
+      padding:6px 10px; border-radius:999px; user-select:none; z-index:12;
+    }
+
+    canvas{ position:fixed; inset:0; display:block; z-index:1; }
+
+    @keyframes pulse {
+      0% { transform: scale(1); box-shadow:0 0 0 rgba(47,121,255,.2); }
+      50% { transform: scale(1.06); box-shadow:0 0 26px rgba(255,89,200,.5); }
+      100% { transform: scale(1); box-shadow:0 0 0 rgba(47,121,255,.2); }
+    }
+    @keyframes fadeInUp {
+      0% { opacity:0; transform:translateY(26px) scale(.98); }
+      100% { opacity:1; transform:translateY(0) scale(1); }
+    }
+    @keyframes fadeBg { from{opacity:0} to{opacity:1} }
+  </style>
+</head>
+<body>
+  <div class="bar"></div>
+  <div class="brand">Symbiotic Slicer • @symbioticfi</div>
+  <canvas id="game"></canvas>
+
+  <div class="hud">
+    <div class="pill time">Time: <span id="time">0.0s</span></div>
+    <div class="pill score">Score: <span id="score">0</span></div>
+    <div class="pill"><div class="lives" id="lives"></div></div>
+  </div>
+
+  <!-- START MENU -->
+  <div class="overlay show" id="menu">
+    <div class="card">
+      <div style="width:132px;height:132px;margin:0 auto 14px;border-radius:999px;overflow:hidden;position:relative;box-shadow:0 12px 28px rgba(47,121,255,.35);">
+        <img id="brandLogo" alt="logo" style="width:100%;height:100%;object-fit:cover;display:block;" src="logo.png" onerror="this.style.display='none'"/>
+      </div>
+      <h1 class="title">Symbiotic Slicer</h1>
+      <p class="subtitle">Hold left mouse and slice! Stay sharp, don’t miss.</p>
+      <div class="btnrow">
+        <button class="btn" id="startBtn">Start Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="overlay" id="overlay">
+    <div class="card">
+      <h1 class="title">Game Over</h1>
+      <p class="subtitle" id="ovText">You scored <b id="finalScore">0</b> in <b id="finalTime">0.0s</b></p>
+      <div class="btnrow">
+        <button class="btn alt" id="restartBtn">Restart</button>
+        <button class="btn ghost" id="menuBtn">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="badge">Hold LMB to slice • ESC pause</div>
+
+  <!-- Hidden asset (any square image works) -->
+  <img id="fruitImage" alt="fruit" style="display:none" src="fruit.png"/>
+
+  <script>
+  (()=> {
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const scoreEl = document.getElementById('score');
+    const timeEl  = document.getElementById('time');
+    const livesEl = document.getElementById('lives');
+    const menu      = document.getElementById('menu');
+    const startBtn  = document.getElementById('startBtn');
+    const overlay   = document.getElementById('overlay');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalTimeEl  = document.getElementById('finalTime');
+    const restartBtn   = document.getElementById('restartBtn');
+    const menuBtn      = document.getElementById('menuBtn');
+    const fruitImg     = document.getElementById('fruitImage');
+
+    // ---------- Audio (procedural, без файлов) ----------
+    let AC, master;
+    function ensureAudio(){
+      if(AC) return;
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination);
+      // авто-разблокировка на iOS
+      AC.resume?.();
+    }
+    function envGain(t0, a=.001, d=.12, s=0, r=.08){
+      const g = AC.createGain();
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(1, t0+a);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0001,s), t0+a+d);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0+a+d+r);
+      return g;
+    }
+    function sfxSlice(){
+      if(!AC) return;
+      const t = AC.currentTime;
+      // white noise "swish"
+      const len = 0.12, buf = AC.createBuffer(1, AC.sampleRate*len, AC.sampleRate);
+      const data = buf.getChannelData(0);
+      for(let i=0;i<data.length;i++) data[i] = (Math.random()*2-1) * (1 - i/data.length);
+      const noise = AC.createBufferSource(); noise.buffer = buf; noise.playbackRate.value = 1.6;
+      const bp = AC.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=2200; bp.Q.value=1.2;
+      const g = envGain(t, .001, .09, 0, .07);
+      noise.connect(bp).connect(g).connect(master);
+      noise.start(t);
+
+      // tiny click
+      const osc = AC.createOscillator(); osc.type='triangle'; osc.frequency.setValueAtTime(720, t);
+      const g2 = envGain(t, .001, .05, 0, .05);
+      osc.connect(g2).connect(master); osc.start(t); osc.stop(t+.12);
+    }
+    function sfxMiss(){
+      if(!AC) return;
+      const t = AC.currentTime;
+      const osc = AC.createOscillator(); osc.type='sine';
+      osc.frequency.setValueAtTime(220, t);
+      osc.frequency.linearRampToValueAtTime(160, t+.25);
+      const g = envGain(t, .001, .22, 0, .18); g.gain.value=0.7;
+      osc.connect(g).connect(master); osc.start(t); osc.stop(t+.4);
+    }
+    function sfxGameover(){
+      if(!AC) return;
+      const t = AC.currentTime;
+      const osc = AC.createOscillator(); osc.type='sawtooth';
+      osc.frequency.setValueAtTime(480, t);
+      osc.frequency.exponentialRampToValueAtTime(120, t+.6);
+      const g = envGain(t, .02, .5, 0, .3); g.gain.value=.6;
+      osc.connect(g).connect(master); osc.start(t); osc.stop(t+.95);
+    }
+
+    // ---------- Game state ----------
+    let W=innerWidth, H=innerHeight; canvas.width=W; canvas.height=H;
+    addEventListener('resize', ()=>{ W=innerWidth; H=innerHeight; canvas.width=W; canvas.height=H; });
+
+    const G = {
+      started:false, running:false, paused:false,
+      score:0, lives:3,
+      t0:0, elapsed:0, spawnCooldown:0,
+      gravity: 980,
+      items:[],        // flying fruits
+      fragments:[],    // halves after slice
+      particles:[],    // sparks + rings
+      flash:0,         // screen flash on slice
+      shake:0,         // camera shake
+      timescale:1,     // slow-mo on slice
+      slowmo:0,
+      mouse:{x:W/2,y:H/2, down:false, trail:[], trailMax:16},
+    };
+
+    function toHUD(){
+      scoreEl.textContent = G.score;
+      timeEl.textContent = G.elapsed.toFixed(1) + 's';
+      livesEl.innerHTML='';
+      for(let i=0;i<3;i++){
+        const heart=document.createElement('div');
+        heart.className='heart';
+        heart.innerHTML=`<svg viewBox="0 0 24 24" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 21s-6.716-4.393-9.428-7.105C-1.3 12.024.69 6.586 5.2 6.586c2.028 0 3.31 1.08 3.8 1.62.49-.54 1.772-1.62 3.8-1.62 4.51 0 6.5 5.438 2.628 7.309C18.716 16.607 12 21 12 21z"
+            fill="${i<G.lives ? '#ff6b81':'#25402d'}" /></svg>`;
+        livesEl.appendChild(heart);
+      }
+    }
+
+    function showMenu(){ G.started=false; G.running=false; G.paused=false; overlay.classList.remove('show'); menu.classList.add('show'); }
+    function startGame(){
+      ensureAudio();
+      G.started=true; G.running=true; G.paused=false;
+      G.score=0; G.lives=3; G.items.length=0; G.fragments.length=0; G.particles.length=0; G.spawnCooldown=0.25;
+      G.flash=0; G.shake=0; G.slowmo=0; G.timescale=1;
+      G.t0 = performance.now(); G.elapsed = 0;
+      toHUD();
+      menu.classList.remove('show');
+      overlay.classList.remove('show');
+    }
+    function endGame(){
+      G.running=false; G.paused=false;
+      finalScoreEl.textContent = G.score;
+      finalTimeEl.textContent  = G.elapsed.toFixed(1) + 's';
+      overlay.classList.add('show');
+      sfxGameover();
+    }
+
+    // Input
+    canvas.addEventListener('pointerdown', (e)=>{ G.mouse.down=true; pushTrail(e); });
+    addEventListener('pointerup', ()=>{ G.mouse.down=false; });
+    addEventListener('pointermove', (e)=>{ pushTrail(e); });
+    addEventListener('keydown', (e)=>{ if(e.code==='Escape' && G.started){ G.paused=!G.paused; } });
+
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', startGame);
+    menuBtn.addEventListener('click', showMenu);
+
+    function pushTrail(e){
+      const rect=canvas.getBoundingClientRect();
+      G.mouse.x = (e.clientX-rect.left);
+      G.mouse.y = (e.clientY-rect.top);
+      if(G.mouse.down){
+        G.mouse.trail.push({x:G.mouse.x,y:G.mouse.y,t:performance.now()});
+        if(G.mouse.trail.length>G.mouse.trailMax) G.mouse.trail.shift();
+      }
+    }
+
+    // ---------- Spawning ----------
+    function spawnItem(){
+      const size = 80 + Math.random()*28;
+      const r = size*0.5;
+
+      const margin = Math.max(80, r+10);
+      const x = margin + Math.random()*(W - margin*2);
+      const y = H + r + 10;
+
+      const targetX = W*0.25 + Math.random()*W*0.5;
+      const peakY   = H*0.35 + Math.random()*H*0.15;
+
+      const vy0 = - (Math.sqrt(Math.max(200, 2*G.gravity*(y - peakY))));
+      const timeToPeak = -vy0 / G.gravity;
+      const vx0 = (targetX - x) / (timeToPeak*2);
+      const vx = Math.max(-600, Math.min(600, vx0 + (Math.random()-0.5)*120));
+
+      G.items.push({ x, y, vx, vy:vy0, r, rot:0, vr:(Math.random()-.5)*2, sliced:false, ttl:14, glow:0 });
+    }
+
+    // ---------- Updates ----------
+    function updateItem(it, dt){
+      it.vy += G.gravity*dt;
+      it.x  += it.vx*dt;
+      it.y  += it.vy*dt;
+      it.rot += it.vr*dt;
+
+      // hover glow
+      const dx=it.x-G.mouse.x, dy=it.y-G.mouse.y;
+      const d=Math.hypot(dx,dy);
+      const targetGlow = d < it.r*1.3 ? 1 : 0;
+      it.glow += (targetGlow - it.glow)*Math.min(1, dt*8);
+
+      // missed
+      if(it.y - it.r > H+40){
+        if(!it.sliced){ loseLife(); }
+        it.ttl = 0;
+      }
+
+      // soft horizontal guards
+      if(it.x - it.r < -20){ it.x = it.r+2; it.vx = Math.abs(it.vx)*0.85; }
+      if(it.x + it.r > W+20){ it.x = W - it.r-2; it.vx = -Math.abs(it.vx)*0.85; }
+    }
+
+    function updateFragment(f, dt){
+      f.vy += G.gravity*dt;
+      f.x  += f.vx*dt;
+      f.y  += f.vy*dt;
+      f.rot += f.vr*dt;
+      f.life -= dt;
+    }
+
+    function updateParticles(dt){
+      for(const p of G.particles){
+        p.t += dt;
+        if(p.kind==='spark'){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=900*dt; }
+      }
+      G.particles = G.particles.filter(p=> p.t < p.life);
+    }
+
+    function loseLife(){
+      if(G.lives>0){
+        G.lives--; toHUD(); sfxMiss(); G.shake = Math.max(G.shake, 6);
+        if(G.lives===0){ endGame(); }
+      }
+    }
+
+    // ---------- Slice detection ----------
+    function checkSlices(){
+      if(!G.mouse.down || G.mouse.trail.length<2) return;
+      const a = G.mouse.trail[G.mouse.trail.length-2];
+      const b = G.mouse.trail[G.mouse.trail.length-1];
+      const ang = Math.atan2(b.y-a.y, b.x-a.x);
+
+      for(const it of G.items){
+        if(it.sliced) continue;
+        if(segCircle(a.x,a.y,b.x,b.y,it.x,it.y,it.r*0.9)){
+          // score + FX
+          it.sliced=true; G.score+=1; toHUD();
+          spawnHalves(it, ang);
+          burst(it.x,it.y);
+          ring(it.x,it.y);
+          flash();
+          shake(9);
+          slowmo(0.14);
+          sfxSlice();
+        }
+      }
+    }
+    function segCircle(x1,y1,x2,y2,cx,cy,r){
+      const dx=x2-x1, dy=y2-y1, fx=x1-cx, fy=y1-cy;
+      const a=dx*dx+dy*dy; let t=-(fx*dx+fy*dy)/a; t=Math.max(0,Math.min(1,t));
+      const px=x1+dx*t, py=y1+dy*t; const dist=(px-cx)**2+(py-cy)**2; return dist<=r*r;
+    }
+
+    // ---------- FX helpers ----------
+    function spawnHalves(it, ang){
+      // remove original
+      it.ttl = 0;
+
+      for(const side of [-1, 1]){
+        G.fragments.push({
+          x:it.x, y:it.y, r:it.r, angle:ang, side,
+          vx: it.vx + side*(120 + Math.random()*80),
+          vy: it.vy - 80 + Math.random()*60,
+          rot: it.rot, vr:(Math.random()-.5)*1.5,
+          life: 1.4
+        });
+      }
+    }
+
+    function burst(x,y){
+      // colorful sparks
+      for(let i=0;i<18;i++){
+        const a = Math.random()*Math.PI*2;
+        const sp = 240+Math.random()*560;
+        G.particles.push({
+          kind:'spark',
+          x, y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp,
+          life: .6+Math.random()*.45, t:0, s: 2+Math.random()*3,
+          c: (i%3===0)?'var(--accent)':(i%3===1)?'var(--accent-2)':'var(--accent-3)'
+        });
+      }
+    }
+    function ring(x,y){
+      G.particles.push({kind:'ring', x,y, t:0, life:.35, s:8});
+    }
+    function flash(){ G.flash = Math.min(1, G.flash + .5); }
+    function shake(p){ G.shake = Math.min(14, G.shake + p); }
+    function slowmo(d){ G.slowmo = Math.max(G.slowmo, d); }
+
+    // ---------- Drawing ----------
+    function drawBackground(){
+      // soft vertical sheen
+      const g=ctx.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,'rgba(110,200,120,.10)');
+      g.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+      // vignette
+      const v=ctx.createRadialGradient(W/2,H/2, Math.min(W,H)*.25, W/2,H/2, Math.max(W,H)*.8);
+      v.addColorStop(0,'rgba(0,0,0,0)');
+      v.addColorStop(1,'rgba(0,0,0,.50)');
+      ctx.fillStyle=v; ctx.fillRect(0,0,W,H);
+    }
+
+    function drawItem(it){
+      const s = it.r*2;
+      ctx.save(); ctx.translate(it.x,it.y); ctx.rotate(it.rot*0.6);
+
+      // glow
+      if(it.glow>0){ ctx.shadowColor='rgba(47,121,255,'+(0.45*it.glow)+')'; ctx.shadowBlur=24*it.glow; }
+
+      // circular clip
+      ctx.beginPath(); ctx.arc(0,0,it.r,0,Math.PI*2); ctx.clip();
+      ctx.drawImage(fruitImg, -s/2, -s/2, s, s);
+
+      // inner vignette
+      const rg = ctx.createRadialGradient(-it.r*0.25, -it.r*0.25, it.r*0.2, 0,0,it.r);
+      rg.addColorStop(0, 'rgba(255,255,255,.10)');
+      rg.addColorStop(1, 'rgba(0,0,0,.25)');
+      ctx.fillStyle = rg; ctx.fillRect(-s/2,-s/2,s,s);
+
+      ctx.restore();
+
+      // outline
+      ctx.beginPath(); ctx.arc(it.x,it.y,it.r,0,Math.PI*2);
+      ctx.strokeStyle='rgba(14,30,18,.65)'; ctx.lineWidth=2; ctx.stroke();
+    }
+
+    function drawFragment(f){
+      const s = f.r*2;
+      ctx.save();
+      ctx.translate(f.x,f.y);
+      ctx.rotate(f.angle + f.rot*0.3);
+
+      // clip half-plane along cut
+      ctx.beginPath();
+      if(f.side < 0) ctx.rect(-f.r, -f.r, f.r, f.r*2);
+      else           ctx.rect(0,    -f.r, f.r, f.r*2);
+      ctx.clip();
+
+      ctx.drawImage(fruitImg, -s/2, -s/2, s, s);
+
+      // subtle inner shade
+      const grd = ctx.createLinearGradient(0, -f.r, 0, f.r);
+      grd.addColorStop(0,'rgba(0,0,0,.12)'); grd.addColorStop(1,'rgba(0,0,0,.0)');
+      ctx.fillStyle = grd; ctx.fillRect(-s/2,-s/2,s,s);
+
+      // seam highlight near cut
+      ctx.globalCompositeOperation='lighter';
+      ctx.beginPath();
+      ctx.moveTo(0, -f.r); ctx.lineTo(0, f.r);
+      ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=2; ctx.stroke();
+      ctx.globalCompositeOperation='source-over';
+
+      ctx.restore();
+    }
+
+    function drawTrail(){
+      const t=G.mouse.trail; if(t.length<2) return;
+      ctx.lineCap='round'; ctx.lineJoin='round';
+      for(let i=1;i<t.length;i++){
+        const p=t[i-1], q=t[i];
+        const w = i === t.length-1 ? 18 : 8;
+        const grad=ctx.createLinearGradient(p.x,p.y,q.x,q.y);
+        grad.addColorStop(0,'rgba(47,121,255,0)');
+        grad.addColorStop(.5,'rgba(255,59,47,.55)');
+        grad.addColorStop(1,'rgba(255,89,200,.85)');
+        ctx.strokeStyle=grad; ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke();
+      }
+      const tip=t[t.length-1];
+      ctx.beginPath(); ctx.arc(tip.x,tip.y,4,0,Math.PI*2);
+      ctx.fillStyle='rgba(255,255,255,.9)'; ctx.fill();
+    }
+
+    function drawCursor(){
+      const {x,y,down}=G.mouse;
+      ctx.beginPath(); ctx.arc(x,y, 22, 0, Math.PI*2);
+      ctx.strokeStyle = down ? 'rgba(47,121,255,.8)' : 'rgba(47,121,255,.5)';
+      ctx.lineWidth = down? 3.5:2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x,y, 3.6, 0, Math.PI*2);
+      ctx.fillStyle='white'; ctx.fill();
+    }
+
+    function drawParticles(){
+      for(const p of G.particles){
+        const alpha = 1 - (p.t/p.life);
+        if(p.kind==='ring'){
+          const r = 10 + (1-alpha)*60;
+          ctx.globalAlpha = alpha*0.6;
+          ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2);
+          ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.lineWidth=2;
+          ctx.stroke(); ctx.globalAlpha=1;
+        }else{
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.beginPath(); ctx.arc(p.x,p.y,p.s,0,Math.PI*2);
+          ctx.fillStyle = p.c ? p.c : `rgba(47,121,255, ${alpha})`;
+          ctx.fill(); ctx.globalAlpha = 1;
+        }
+      }
+    }
+
+    // ---------- Loop ----------
+    let last = performance.now();
+    function loop(now){
+      requestAnimationFrame(loop);
+
+      if(!G.started){
+        ctx.clearRect(0,0,W,H); drawBackground();
+        return;
+      }
+      if(!G.running || G.paused) return;
+
+      let dt = (now-last)/1000; if(dt>0.05) dt=0.05; last=now;
+
+      // slow-mo decay
+      if(G.slowmo>0){ G.timescale = 0.55; G.slowmo -= dt; } else { G.timescale = 1; }
+      dt *= G.timescale;
+
+      // time
+      G.elapsed = (now - G.t0)/1000;
+      toHUD();
+
+      // spawn
+      G.spawnCooldown -= dt; if(G.spawnCooldown<=0){ spawnItem(); G.spawnCooldown = .55 + Math.random()*.55; }
+
+      // update
+      for(const it of G.items){ updateItem(it, dt); }
+      for(const f of G.fragments){ updateFragment(f, dt); }
+      updateParticles(dt);
+      checkSlices();
+
+      // cleanup
+      G.items = G.items.filter(it=> !it.sliced && it.ttl>0);
+      G.fragments = G.fragments.filter(f=> f.life>0);
+
+      // render with camera shake + flash
+      ctx.clearRect(0,0,W,H);
+
+      // camera shake
+      let sx=0, sy=0;
+      if(G.shake>0){ sx=(Math.random()-0.5)*G.shake; sy=(Math.random()-0.5)*G.shake; G.shake*=0.90; }
+      ctx.save(); ctx.translate(sx, sy);
+
+      drawBackground();
+      for(const it of G.items) drawItem(it);
+      for(const fr of G.fragments) drawFragment(fr);
+      drawParticles();
+      drawTrail();
+      drawCursor();
+
+      ctx.restore();
+
+      // flash overlay
+      if(G.flash>0){
+        ctx.fillStyle=`rgba(255,255,255,${Math.min(.25, G.flash*.25)})`;
+        ctx.fillRect(0,0,W,H);
+        G.flash *= 0.85;
+      }
+
+      if(!G.mouse.down && G.mouse.trail.length>0){ G.mouse.trail.shift(); }
+    }
+    requestAnimationFrame(loop);
+
+    // Pause on background tab
+    document.addEventListener('visibilitychange', ()=>{ if(document.hidden && G.started) G.paused=true; });
+
+    // Start at menu
+    showMenu();
+  })();
+  </script>
+</body>
+</html>
